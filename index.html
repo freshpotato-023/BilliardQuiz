@@ -1,0 +1,828 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Billiard Quiz · Mobile Pool</title>
+    <style>
+        * {
+            user-select: none;
+            touch-action: none; /* prevents zooming/scrolling during game */
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            min-height: 100vh;
+            background: linear-gradient(145deg, #1a472a 0%, #0e2a1a 100%);
+            font-family: 'Segoe UI', 'Poppins', system-ui, sans-serif;
+            overflow: hidden;
+            position: fixed;
+            width: 100%;
+            height: 100%;
+        }
+
+        .game-container {
+            width: 100vw;
+            height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            background: #0a1f0e;
+            position: relative;
+        }
+
+        canvas {
+            background: #1a5c2e;
+            border-radius: 20px;
+            box-shadow: 0 20px 35px rgba(0,0,0,0.5), inset 0 0 0 2px rgba(255,215,0,0.3);
+            cursor: crosshair;
+            display: block;
+            width: 95vw;
+            height: auto;
+            max-width: 1000px;
+            max-height: 600px;
+            aspect-ratio: 1000 / 600;
+        }
+
+        /* OVERLAY SYSTEM */
+        .overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.85);
+            backdrop-filter: blur(8px);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 20000;
+            pointer-events: auto;
+            transition: all 0.2s ease;
+        }
+
+        .panel {
+            background: #1e2a2e;
+            border-radius: 48px;
+            padding: 30px 35px;
+            text-align: center;
+            color: #ffd966;
+            border: 3px solid #ffd966;
+            box-shadow: 0 25px 50px rgba(0,0,0,0.6), 0 0 25px rgba(255,217,102,0.5);
+            min-width: 280px;
+            max-width: 90vw;
+            backdrop-filter: blur(4px);
+            animation: fadeIn 0.25s ease-out;
+        }
+
+        .error-panel {
+            border-color: #ff6666;
+            box-shadow: 0 0 20px rgba(255,102,102,0.4);
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: scale(0.96); }
+            to { opacity: 1; transform: scale(1); }
+        }
+
+        .panel h1, .panel h2 {
+            margin: 0 0 20px 0;
+            font-size: 28px;
+            letter-spacing: 2px;
+            text-shadow: 0 3px 8px black;
+            color: #ffd966;
+        }
+
+        .panel input {
+            background: #0f1a1c;
+            border: 2px solid #ffd966;
+            color: #ffffff;
+            padding: 12px 16px;
+            margin: 10px 0;
+            border-radius: 60px;
+            width: 100%;
+            font-size: 16px;
+            outline: none;
+            font-weight: bold;
+        }
+
+        .panel button {
+            background: #f7b32b;
+            border: none;
+            padding: 10px 20px;
+            margin: 10px 5px 0 5px;
+            border-radius: 60px;
+            font-weight: bold;
+            font-size: 18px;
+            cursor: pointer;
+            transition: 0.1s;
+            color: #1e2a2e;
+            min-width: 120px;
+            box-shadow: 0 4px 8px black;
+        }
+
+        .panel button:active {
+            transform: scale(0.96);
+        }
+
+        .quiz-box {
+            background: #0f2125dd;
+            border-radius: 28px;
+            padding: 20px;
+            border: 2px solid #f7b32b;
+        }
+
+        .quiz-question {
+            font-size: 32px;
+            font-weight: bold;
+            background: #000000aa;
+            padding: 15px;
+            border-radius: 20px;
+            margin: 15px 0;
+            color: #ffd966;
+        }
+
+        .stats-bar, .turn-indicator, .power-slider-container, .info-hint {
+            position: fixed;
+            background: #000000bb;
+            backdrop-filter: blur(4px);
+            z-index: 1000;
+            pointer-events: auto;
+            border-radius: 40px;
+            font-weight: bold;
+            font-family: monospace;
+            font-size: 14px;
+        }
+
+        .stats-bar {
+            top: 10px;
+            left: 10px;
+            padding: 6px 14px;
+            color: #ffd966;
+            pointer-events: none;
+        }
+
+        .turn-indicator {
+            top: 10px;
+            right: 10px;
+            padding: 6px 14px;
+            color: white;
+            pointer-events: none;
+        }
+
+        .power-slider-container {
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 280px;
+            height: 44px;
+            background: #1e2a2ecc;
+            border: 2px solid #ffd966;
+            border-radius: 60px;
+            display: flex;
+            align-items: center;
+            padding: 0 12px;
+            cursor: pointer;
+            backdrop-filter: blur(8px);
+        }
+
+        .power-track {
+            flex: 1;
+            height: 10px;
+            background: #333;
+            border-radius: 20px;
+            position: relative;
+            cursor: pointer;
+        }
+
+        .power-fill {
+            height: 100%;
+            width: 0%;
+            background: #f7b32b;
+            border-radius: 20px;
+            transition: width 0.05s linear;
+        }
+
+        .power-knob {
+            width: 26px;
+            height: 26px;
+            background: #ffd966;
+            border-radius: 50%;
+            position: absolute;
+            top: 50%;
+            transform: translate(-50%, -50%);
+            left: 0%;
+            box-shadow: 0 0 8px gold;
+            cursor: grab;
+            transition: left 0.05s linear;
+        }
+
+        .power-knob:active {
+            cursor: grabbing;
+        }
+
+        .info-hint {
+            bottom: 80px;
+            left: 50%;
+            transform: translateX(-50%);
+            padding: 6px 16px;
+            color: #ffd966;
+            font-size: 12px;
+            white-space: nowrap;
+            text-align: center;
+            pointer-events: none;
+            background: #000000aa;
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        .compliment-toast {
+            position: fixed;
+            bottom: 35%;
+            left: 50%;
+            transform: translateX(-50%);
+            background: #000000cc;
+            color: #ffd966;
+            font-size: 24px;
+            font-weight: bold;
+            padding: 8px 20px;
+            border-radius: 60px;
+            pointer-events: none;
+            z-index: 2000;
+            backdrop-filter: blur(8px);
+            border: 1px solid #f7b32b;
+            white-space: nowrap;
+            animation: fadeUp 0.8s ease-out forwards;
+        }
+
+        @keyframes fadeUp {
+            0% { opacity: 1; transform: translateX(-50%) translateY(0); }
+            100% { opacity: 0; transform: translateX(-50%) translateY(-80px); }
+        }
+
+        @media (max-width: 600px) {
+            .stats-bar, .turn-indicator { font-size: 11px; padding: 4px 10px; }
+            .info-hint { font-size: 10px; white-space: normal; width: 90%; text-align: center; bottom: 70px; }
+            .power-slider-container { width: 250px; height: 40px; }
+        }
+    </style>
+</head>
+<body>
+<div class="game-container">
+    <canvas id="gameCanvas" width="1000" height="600"></canvas>
+</div>
+
+<!-- Overlays -->
+<div id="loginOverlay" class="overlay"></div>
+<div id="quizOverlay" class="overlay hidden"></div>
+<div id="errorOverlay" class="overlay hidden"></div>
+<div id="pauseOverlay" class="overlay hidden"></div>
+<div class="stats-bar" id="statsBar">⚡ LOGIN TO PLAY</div>
+<div class="turn-indicator" id="turnIndicator">🎱 BILLIARD QUIZ</div>
+<div class="power-slider-container" id="powerSliderContainer">
+    <div class="power-track" id="powerTrack">
+        <div class="power-fill" id="powerFill"></div>
+        <div class="power-knob" id="powerKnob"></div>
+    </div>
+</div>
+<div class="info-hint" id="infoHint"></div>
+
+<script>
+    // ---------- ACCOUNT SYSTEM ----------
+    let currentUser = null;
+    let gameStats = { wins: 0, losses: 0 };
+    let gameActive = false;
+    let isGameRunning = false;
+
+    function loadAccounts() { return JSON.parse(localStorage.getItem("billiard_accounts") || "{}"); }
+    function saveAccounts(accounts) { localStorage.setItem("billiard_accounts", JSON.stringify(accounts)); }
+    function register(username, password) {
+        let accounts = loadAccounts();
+        if (accounts[username]) return false;
+        accounts[username] = { password: password, stats: { wins: 0, losses: 0 } };
+        saveAccounts(accounts);
+        return true;
+    }
+    function login(username, password) {
+        let accounts = loadAccounts();
+        if (accounts[username] && accounts[username].password === password) {
+            currentUser = username;
+            gameStats = accounts[username].stats;
+            updateStatsDisplay();
+            return true;
+        }
+        return false;
+    }
+    function saveUserStats() {
+        if (!currentUser) return;
+        let accounts = loadAccounts();
+        if (accounts[currentUser]) { accounts[currentUser].stats = gameStats; saveAccounts(accounts); }
+    }
+    function updateStatsDisplay() {
+        let statDiv = document.getElementById("statsBar");
+        if (statDiv) statDiv.innerText = currentUser ? `🏆 ${currentUser} | W:${gameStats.wins} L:${gameStats.losses}` : `🔐 LOGIN`;
+    }
+
+    // ---------- GAME ENGINE (responsive coords) ----------
+    const canvas = document.getElementById("gameCanvas");
+    const ctx = canvas.getContext("2d");
+    let W = 1000, H = 600;      // logical resolution
+    canvas.width = W; canvas.height = H;
+
+    // Helper: convert touch/mouse position to canvas logical coordinates
+    function getCanvasCoords(e) {
+        const rect = canvas.getBoundingClientRect();
+        const scaleX = canvas.width / rect.width;
+        const scaleY = canvas.height / rect.height;
+        let clientX, clientY;
+        if (e.touches) {
+            clientX = e.touches[0].clientX;
+            clientY = e.touches[0].clientY;
+        } else {
+            clientX = e.clientX;
+            clientY = e.clientY;
+        }
+        let x = (clientX - rect.left) * scaleX;
+        let y = (clientY - rect.top) * scaleY;
+        x = Math.min(W - 10, Math.max(10, x));
+        y = Math.min(H - 10, Math.max(10, y));
+        return { x, y };
+    }
+
+    const friction = 0.985, cushionLoss = 0.95, ballRadius = 7, pocketRadius = 16;
+    const pockets = [
+        { x: 30, y: 30 }, { x: W/2, y: 30 }, { x: W-30, y: 30 },
+        { x: 30, y: H-30 }, { x: W/2, y: H-30 }, { x: W-30, y: H-30 }
+    ];
+
+    class Ball {
+        constructor(x, y, color, number, isCue = false) {
+            this.x = x; this.y = y; this.vx = 0; this.vy = 0;
+            this.color = color; this.number = number; this.isCue = isCue; this.pocketed = false;
+        }
+        draw() {
+            if (this.pocketed) return;
+            ctx.beginPath();
+            ctx.arc(this.x, this.y, ballRadius, 0, Math.PI*2);
+            ctx.fillStyle = this.color;
+            ctx.fill();
+            ctx.strokeStyle = "white";
+            ctx.lineWidth = 1.5;
+            ctx.stroke();
+            if (!this.isCue && this.number) {
+                ctx.fillStyle = "white";
+                ctx.font = "bold 10px monospace";
+                ctx.textAlign = "center";
+                ctx.textBaseline = "middle";
+                ctx.fillText(this.number, this.x, this.y);
+            }
+        }
+    }
+
+    let balls = [], cueBall = null;
+    let playerTurn = true, winner = null;
+    let waitingForQuiz = false;
+    let aimTargetSet = false;
+    let targetX = 0, targetY = 0;
+    let power = 0.0;
+    let shootingLock = false;
+    let aiShootingTimer = null;
+    let foulPlacement = false;
+    let foulForPlayer = true;
+
+    const compliments = ["🎉 Nice Shot!", "💥 Great Aim!", "🏆 Awesome!", "🎯 Perfect!", "✨ Brilliant!", "🔥 On Fire!"];
+    function showCompliment() {
+        const msg = compliments[Math.floor(Math.random() * compliments.length)];
+        const toast = document.createElement("div");
+        toast.className = "compliment-toast";
+        toast.innerText = msg;
+        document.body.appendChild(toast);
+        setTimeout(() => toast.remove(), 800);
+    }
+
+    function generateRack() {
+        const ballsArray = [];
+        const startX = W/2, startY = 160, rowSpacingY = 22, colSpacingX = 23;
+        let ballNum = 1;
+        const colors = ["#E32636","#3B7A57","#FFA500","#4B0082","#FF69B4","#1E90FF","#32CD32","#FFD700","#FF4500","#9400D3","#00CED1","#FF1493","#ADFF2F","#DC143C","#6495ED"];
+        for (let row = 0; row < 5; row++) {
+            let numInRow = row + 1;
+            let yOff = startY + row * rowSpacingY;
+            let startXOff = startX - (numInRow - 1) * (colSpacingX / 2);
+            for (let i = 0; i < numInRow; i++) {
+                if (ballNum > 15) break;
+                let xPos = startXOff + i * colSpacingX;
+                ballsArray.push(new Ball(xPos, yOff, colors[(ballNum-1)%colors.length], ballNum, false));
+                ballNum++;
+            }
+        }
+        return ballsArray;
+    }
+
+    function initGame() {
+        balls = [];
+        cueBall = new Ball(W/2, H-85, "#F5F5DC", 0, true);
+        balls.push(cueBall);
+        balls.push(...generateRack());
+        playerTurn = true; winner = null; gameActive = true; isGameRunning = true;
+        shootingLock = false; waitingForQuiz = false; foulPlacement = false;
+        aimTargetSet = false; power = 0;
+        updatePowerUI(0);
+        if (aiShootingTimer) clearTimeout(aiShootingTimer);
+        updateTurnDisplay();
+        updateStatsDisplay();
+        updateHint("Solve the quiz to start!");
+        if (playerTurn && gameActive && !winner) showQuizBeforeShot();
+    }
+
+    function updateTurnDisplay() {
+        let turnDiv = document.getElementById("turnIndicator");
+        if (!gameActive || winner) {
+            turnDiv.innerText = winner === "player" ? "🏆 YOU WIN!" : (winner === "ai" ? "🤖 AI WINS!" : "🎱 QUIZ POOL");
+            return;
+        }
+        turnDiv.innerText = playerTurn ? "🎯 YOUR TURN" : "🤖 AI TURN";
+    }
+
+    function updateHint(msg) { document.getElementById("infoHint").innerText = msg || ""; }
+    function updatePowerUI(val) { 
+        power = Math.min(1, Math.max(0, val));
+        document.getElementById("powerFill").style.width = (power * 100) + "%";
+        document.getElementById("powerKnob").style.left = (power * 100) + "%";
+    }
+
+    function checkWin() {
+        let objectBallsRemaining = balls.filter(b => !b.isCue && !b.pocketed).length;
+        if (objectBallsRemaining === 0) {
+            gameActive = false;
+            winner = playerTurn ? "player" : "ai";
+            if (winner === "player") { gameStats.wins++; saveUserStats(); }
+            else { gameStats.losses++; saveUserStats(); }
+            updateStatsDisplay(); updateTurnDisplay();
+            if (aiShootingTimer) clearTimeout(aiShootingTimer);
+            setTimeout(() => { if (isGameRunning) { alert(`Game Over! ${winner === "player" ? "You win!" : "AI wins!"}`); showMainMenuFromGame(); } }, 150);
+            return true;
+        }
+        return false;
+    }
+
+    function handleCuePocketed() {
+        if (!gameActive) return;
+        playerTurn = !playerTurn;
+        foulPlacement = true;
+        foulForPlayer = playerTurn;
+        updateHint(foulForPlayer ? "⚠️ FOUL! Tap anywhere to place cue ball." : "AI places ball...");
+        updateTurnDisplay();
+        let cueIndex = balls.findIndex(b => b.isCue);
+        if (cueIndex !== -1) balls.splice(cueIndex, 1);
+        cueBall = new Ball(W/2, H/2, "#F5F5DC", 0, true);
+        balls.push(cueBall);
+        if (!foulForPlayer) {
+            placeCueBallRandomly();
+            foulPlacement = false;
+            if (!winner && gameActive) {
+                if (playerTurn) showQuizBeforeShot();
+                else startAITurn();
+            }
+        }
+    }
+
+    function placeCueBallRandomly() {
+        for (let attempt = 0; attempt < 100; attempt++) {
+            let randX = 50 + Math.random() * (W - 100);
+            let randY = 50 + Math.random() * (H - 100);
+            let overlap = balls.some(b => !b.pocketed && b !== cueBall && Math.hypot(b.x - randX, b.y - randY) < ballRadius * 2.5);
+            if (!overlap && randX > 20 && randX < W-20 && randY > 20 && randY < H-20) {
+                cueBall.x = randX; cueBall.y = randY;
+                return;
+            }
+        }
+        cueBall.x = W/2; cueBall.y = H/2;
+    }
+
+    function pocketBall(ball) {
+        if (ball.pocketed) return;
+        ball.pocketed = true;
+        if (ball.isCue) { handleCuePocketed(); return; }
+        if (!ball.isCue) {
+            if (playerTurn && !waitingForQuiz) showCompliment();
+        }
+        checkWin();
+    }
+
+    function applyPhysics() {
+        if (!gameActive) return;
+        for (let i=0; i<balls.length; i++) {
+            let b = balls[i];
+            if (b.pocketed) continue;
+            b.x += b.vx; b.y += b.vy;
+            b.vx *= friction; b.vy *= friction;
+            if (Math.abs(b.vx) < 0.2 && Math.abs(b.vy) < 0.2) { b.vx = 0; b.vy = 0; }
+            if (b.x - ballRadius < 0) { b.x = ballRadius; b.vx = -b.vx * cushionLoss; }
+            if (b.x + ballRadius > W) { b.x = W - ballRadius; b.vx = -b.vx * cushionLoss; }
+            if (b.y - ballRadius < 0) { b.y = ballRadius; b.vy = -b.vy * cushionLoss; }
+            if (b.y + ballRadius > H) { b.y = H - ballRadius; b.vy = -b.vy * cushionLoss; }
+            for (let p of pockets) {
+                if (Math.hypot(b.x - p.x, b.y - p.y) < pocketRadius) { pocketBall(b); break; }
+            }
+        }
+        for (let i=0; i<balls.length; i++) {
+            for (let j=i+1; j<balls.length; j++) {
+                let b1 = balls[i], b2 = balls[j];
+                if (b1.pocketed || b2.pocketed) continue;
+                let dx = b1.x - b2.x, dy = b1.y - b2.y, dist = Math.hypot(dx, dy);
+                let minDist = ballRadius*2;
+                if (dist < minDist) {
+                    let angle = Math.atan2(dy, dx), sin = Math.sin(angle), cos = Math.cos(angle);
+                    let vx1 = b1.vx * cos + b1.vy * sin, vy1 = b1.vy * cos - b1.vx * sin;
+                    let vx2 = b2.vx * cos + b2.vy * sin, vy2 = b2.vy * cos - b2.vx * sin;
+                    let swap = vx1; vx1 = vx2; vx2 = swap;
+                    b1.vx = vx1 * cos - vy1 * sin; b1.vy = vy1 * cos + vx1 * sin;
+                    b2.vx = vx2 * cos - vy2 * sin; b2.vy = vy2 * cos + vx2 * sin;
+                    let overlap = minDist - dist, correction = overlap / 2;
+                    b1.x += Math.cos(angle) * correction; b1.y += Math.sin(angle) * correction;
+                    b2.x -= Math.cos(angle) * correction; b2.y -= Math.sin(angle) * correction;
+                }
+            }
+        }
+    }
+
+    function drawTable() {
+        ctx.fillStyle = "#1a5c2e"; ctx.fillRect(0,0,W,H);
+        ctx.strokeStyle = "#c9a87b"; ctx.lineWidth = 6; ctx.strokeRect(10,10,W-20,H-20);
+        for (let p of pockets) { ctx.beginPath(); ctx.arc(p.x, p.y, pocketRadius-2, 0, Math.PI*2); ctx.fillStyle = "#0a0f0f"; ctx.fill(); }
+    }
+
+    function drawAiming() {
+        if (!gameActive || !playerTurn || shootingLock || waitingForQuiz || winner || foulPlacement) return;
+        if (aimTargetSet) {
+            let angle = Math.atan2(targetY - cueBall.y, targetX - cueBall.x);
+            let endX = cueBall.x + Math.cos(angle) * 55;
+            let endY = cueBall.y + Math.sin(angle) * 55;
+            ctx.beginPath(); ctx.moveTo(cueBall.x, cueBall.y); ctx.lineTo(endX, endY);
+            ctx.strokeStyle = "#f7b32b"; ctx.lineWidth = 3; ctx.stroke();
+            for (let i=0; i<12; i++) {
+                let trailX = cueBall.x + Math.cos(angle) * 20 * (i/2);
+                let trailY = cueBall.y + Math.sin(angle) * 20 * (i/2);
+                ctx.beginPath(); ctx.arc(trailX, trailY, 3, 0, Math.PI*2);
+                ctx.fillStyle = `rgba(247,179,43,${0.7-i*0.05})`; ctx.fill();
+            }
+            ctx.beginPath(); ctx.arc(targetX, targetY, 6, 0, Math.PI*2);
+            ctx.fillStyle = "#ffaa44cc"; ctx.fill();
+        }
+    }
+
+    function shoot() {
+        if (shootingLock || !gameActive || !playerTurn || waitingForQuiz || winner || foulPlacement) return false;
+        if (!aimTargetSet) { updateHint("🎯 Tap on table to set aim direction!"); return false; }
+        if (power < 0.08) { updateHint("⚡ Drag the slider below to adjust power!"); return false; }
+        let angle = Math.atan2(targetY - cueBall.y, targetX - cueBall.x);
+        shootingLock = true;
+        let force = 14 * power;
+        cueBall.vx = Math.cos(angle) * force;
+        cueBall.vy = Math.sin(angle) * force;
+        aimTargetSet = false;
+        updatePowerUI(0);
+        updateHint("Shot taken!");
+        setTimeout(() => {
+            shootingLock = false;
+            let interval = setInterval(() => {
+                if (!gameActive) { clearInterval(interval); return; }
+                let moving = balls.some(b => !b.pocketed && (Math.abs(b.vx) > 0.2 || Math.abs(b.vy) > 0.2));
+                if (!moving) {
+                    clearInterval(interval);
+                    if (gameActive && !winner && !foulPlacement) {
+                        playerTurn = !playerTurn;
+                        if (!playerTurn && !winner) startAITurn();
+                        else if (playerTurn && !winner) showQuizBeforeShot();
+                        updateTurnDisplay();
+                    }
+                }
+            }, 50);
+        }, 25);
+        return true;
+    }
+
+    // Quiz system
+    function generateMathQuestion() {
+        let ops = ['+','-','*','/'], op = ops[Math.floor(Math.random()*4)];
+        let a = Math.floor(Math.random()*20)+1, b = Math.floor(Math.random()*20)+1, answer;
+        if (op === '+') answer = a+b;
+        else if (op === '-') { if (a<b) [a,b]=[b,a]; answer = a-b; }
+        else if (op === '*') { a = Math.floor(Math.random()*12)+1; b = Math.floor(Math.random()*12)+1; answer = a*b; }
+        else { b = Math.floor(Math.random()*10)+1; answer = Math.floor(Math.random()*10)+1; a = answer * b; }
+        return { text: `${a} ${op} ${b}`, answer };
+    }
+
+    function showErrorModal(message, onClose) {
+        const errOverlay = document.getElementById("errorOverlay");
+        errOverlay.innerHTML = `<div class="panel error-panel"><h2>⚠️ INCORRECT</h2><p style="font-size:18px;margin:15px 0;">${message}</p><button id="errorOkBtn">OK</button></div>`;
+        errOverlay.classList.remove("hidden");
+        document.getElementById("errorOkBtn").onclick = () => { errOverlay.classList.add("hidden"); if(onClose) onClose(); };
+    }
+
+    function showQuiz(callback) {
+        if (!gameActive) { callback(false); return; }
+        waitingForQuiz = true;
+        const q = generateMathQuestion();
+        const overlay = document.getElementById("quizOverlay");
+        overlay.innerHTML = `<div class="panel quiz-box"><h2>📐 MATH QUIZ</h2><p>Solve to shoot!</p><div class="quiz-question">${q.text} = ?</div><input type="number" id="quizAnswer" placeholder="Answer" autocomplete="off" style="font-size:22px;text-align:center;"><div><button id="quizSubmit">✔️ SUBMIT</button><button id="quizCancel">❌ Cancel</button></div></div>`;
+        overlay.classList.remove("hidden");
+        const submit = document.getElementById("quizSubmit"), cancel = document.getElementById("quizCancel"), input = document.getElementById("quizAnswer");
+        if (input) input.focus();
+        const cleanup = () => { overlay.classList.add("hidden"); waitingForQuiz = false; };
+        submit.onclick = () => {
+            let ans = parseInt(input.value);
+            if (ans === q.answer) { cleanup(); callback(true); }
+            else { cleanup(); showErrorModal("Wrong answer! You lose your turn.", () => callback(false)); }
+        };
+        cancel.onclick = () => { cleanup(); callback(false); };
+    }
+
+    function showQuizBeforeShot() {
+        if (!gameActive || winner || !playerTurn || waitingForQuiz || foulPlacement) return;
+        showQuiz((success) => {
+            if (success) {
+                aimTargetSet = false;
+                updateHint("✅ Quiz passed! Tap on table to set AIM direction.");
+            } else {
+                playerTurn = false;
+                updateTurnDisplay();
+                startAITurn();
+                updateHint("❌ Wrong answer! Turn lost.");
+            }
+        });
+    }
+
+    function startAITurn() {
+        if (winner || !gameActive || !isGameRunning || playerTurn) return;
+        updateTurnDisplay();
+        updateHint("🤖 AI thinking...");
+        if (aiShootingTimer) clearTimeout(aiShootingTimer);
+        aiShootingTimer = setTimeout(() => {
+            if (!gameActive || winner || playerTurn) return;
+            let targetBalls = balls.filter(b => !b.isCue && !b.pocketed);
+            if (targetBalls.length === 0) return;
+            let randomTarget = targetBalls[Math.floor(Math.random()*targetBalls.length)];
+            let angle = Math.atan2(randomTarget.y - cueBall.y, randomTarget.x - cueBall.x);
+            let aiPowerVal = 0.4 + Math.random() * 0.6;
+            if (!shootingLock) {
+                shootingLock = true;
+                let force = 14 * aiPowerVal;
+                cueBall.vx = Math.cos(angle) * force;
+                cueBall.vy = Math.sin(angle) * force;
+                setTimeout(() => {
+                    shootingLock = false;
+                    let interval = setInterval(() => {
+                        if (!gameActive) { clearInterval(interval); return; }
+                        let moving = balls.some(b => !b.pocketed && (Math.abs(b.vx) > 0.2 || Math.abs(b.vy) > 0.2));
+                        if (!moving) {
+                            clearInterval(interval);
+                            if (gameActive && !winner && !foulPlacement) {
+                                playerTurn = !playerTurn;
+                                if (!playerTurn && !winner) startAITurn();
+                                else if (playerTurn && !winner) showQuizBeforeShot();
+                                updateTurnDisplay();
+                            }
+                        }
+                    }, 50);
+                }, 25);
+            }
+            aiShootingTimer = null;
+        }, 400);
+    }
+
+    // TOUCH + MOUSE HANDLERS (unified)
+    function onPointerDown(e) {
+        e.preventDefault();
+        const coords = getCanvasCoords(e);
+        // foul placement
+        if (foulPlacement && foulForPlayer) {
+            let overlap = balls.some(b => !b.pocketed && b !== cueBall && Math.hypot(b.x - coords.x, b.y - coords.y) < ballRadius * 2.5);
+            if (!overlap) {
+                cueBall.x = coords.x; cueBall.y = coords.y;
+                foulPlacement = false;
+                updateHint("Cue placed. Solve quiz to shoot.");
+                if (playerTurn && gameActive && !winner) showQuizBeforeShot();
+                else if (!playerTurn && !winner) startAITurn();
+            } else updateHint("❌ Overlaps another ball, choose clear spot.");
+            return;
+        }
+        // Aiming
+        if (playerTurn && !waitingForQuiz && !shootingLock && !foulPlacement && gameActive && !winner) {
+            targetX = coords.x; targetY = coords.y;
+            aimTargetSet = true;
+            updateHint("✅ Aim locked! Adjust power with slider, then tap anywhere to shoot.");
+        }
+    }
+
+    function onPointerUp(e) {
+        if (!gameActive || winner) return;
+        if (playerTurn && !waitingForQuiz && !shootingLock && aimTargetSet && !foulPlacement) {
+            shoot();
+        } else if (playerTurn && !aimTargetSet && !waitingForQuiz && !foulPlacement && !shootingLock) {
+            updateHint("🎯 First tap on table to set aim direction.");
+        }
+    }
+
+    // Power slider touch/mouse handling
+    const powerTrackElem = document.getElementById("powerTrack");
+    let isDraggingPower = false;
+    function setPowerFromClientX(clientX) {
+        const rect = powerTrackElem.getBoundingClientRect();
+        let ratio = (clientX - rect.left) / rect.width;
+        ratio = Math.min(1, Math.max(0, ratio));
+        updatePowerUI(ratio);
+    }
+    function onPowerStart(e) {
+        e.preventDefault();
+        e.stopPropagation();
+        isDraggingPower = true;
+        const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+        setPowerFromClientX(clientX);
+    }
+    function onPowerMove(e) {
+        if (!isDraggingPower) return;
+        e.preventDefault();
+        const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+        setPowerFromClientX(clientX);
+    }
+    function onPowerEnd(e) {
+        isDraggingPower = false;
+    }
+    powerTrackElem.addEventListener("mousedown", onPowerStart);
+    powerTrackElem.addEventListener("touchstart", onPowerStart);
+    window.addEventListener("mousemove", onPowerMove);
+    window.addEventListener("touchmove", onPowerMove);
+    window.addEventListener("mouseup", onPowerEnd);
+    window.addEventListener("touchend", onPowerEnd);
+
+    // Canvas events
+    canvas.addEventListener("mousedown", onPointerDown);
+    canvas.addEventListener("touchstart", onPointerDown);
+    canvas.addEventListener("mouseup", onPointerUp);
+    canvas.addEventListener("touchend", onPointerUp);
+    // Prevent context menu on canvas
+    canvas.addEventListener("contextmenu", (e) => e.preventDefault());
+
+    let mouseXForCursor = W/2, mouseYForCursor = H/2;
+    function updateMousePosition(e) {
+        const coords = getCanvasCoords(e);
+        mouseXForCursor = coords.x; mouseYForCursor = coords.y;
+    }
+    canvas.addEventListener("mousemove", updateMousePosition);
+    canvas.addEventListener("touchmove", updateMousePosition);
+
+    function animate() {
+        drawTable();
+        if (balls.length) for (let b of balls) b.draw();
+        drawAiming();
+        // draw aiming helper circle on cursor if no aim set
+        if (gameActive && playerTurn && !aimTargetSet && !waitingForQuiz && !foulPlacement && !shootingLock && !winner) {
+            ctx.beginPath(); ctx.arc(mouseXForCursor, mouseYForCursor, 8, 0, Math.PI*2);
+            ctx.strokeStyle = "#ffd966"; ctx.setLineDash([5,5]); ctx.stroke(); ctx.setLineDash([]);
+        }
+        requestAnimationFrame(animate);
+    }
+    function physicsLoop() { if (gameActive) applyPhysics(); requestAnimationFrame(physicsLoop); }
+    animate(); physicsLoop();
+
+    // UI Screens (unchanged but touch-optimized)
+    function showLoginScreen() {
+        if (aiShootingTimer) clearTimeout(aiShootingTimer);
+        gameActive = false; isGameRunning = false;
+        document.getElementById("loginOverlay").innerHTML = `<div class="panel"><h1>🎱 BILLIARD QUIZ</h1><input id="loginUser" placeholder="Username"><input id="loginPass" type="password" placeholder="Password"><div><button id="loginBtn">LOGIN</button><button id="registerBtn">REGISTER</button></div><div id="loginMsg"></div></div>`;
+        document.getElementById("loginOverlay").classList.remove("hidden");
+        document.getElementById("loginBtn").onclick = () => {
+            let u = document.getElementById("loginUser").value.trim(), p = document.getElementById("loginPass").value;
+            if (login(u,p)) { document.getElementById("loginOverlay").classList.add("hidden"); showMainMenu(); }
+            else document.getElementById("loginMsg").innerHTML = '<span style="color:#ffaa66;">❌ Invalid</span>';
+        };
+        document.getElementById("registerBtn").onclick = () => {
+            let u = document.getElementById("loginUser").value.trim(), p = document.getElementById("loginPass").value;
+            if (u && p && register(u,p)) document.getElementById("loginMsg").innerHTML = '<span style="color:#aaffaa;">✅ Created! Login.</span>';
+            else document.getElementById("loginMsg").innerHTML = '<span style="color:#ffaa66;">⚠️ Exists or empty</span>';
+        };
+        updateStatsDisplay();
+    }
+    function showMainMenu() {
+        gameActive = false; isGameRunning = false;
+        if (aiShootingTimer) clearTimeout(aiShootingTimer);
+        document.getElementById("loginOverlay").innerHTML = `<div class="panel"><h1>🏆 MAIN MENU</h1><button id="playBtn">🎮 PLAY GAME</button><button id="statsBtn">📊 STATS</button><button id="howtoBtn">📖 HOW TO</button><button id="logoutBtn">🚪 LOGOUT</button></div>`;
+        document.getElementById("loginOverlay").classList.remove("hidden");
+        document.getElementById("playBtn").onclick = () => { document.getElementById("loginOverlay").classList.add("hidden"); startFreshGame(); };
+        document.getElementById("statsBtn").onclick = () => alert(`${currentUser}\nWins: ${gameStats.wins}  Losses: ${gameStats.losses}`);
+        document.getElementById("howtoBtn").onclick = () => alert("HOW TO PLAY:\n1. Solve math quiz.\n2. Tap table to set aim direction.\n3. Drag bottom slider for power.\n4. Tap anywhere to shoot!\n• Cue ball pocket = FOUL, opponent places ball.\n• Pocket all 15 to win.");
+        document.getElementById("logoutBtn").onclick = () => { currentUser = null; showLoginScreen(); };
+        updateStatsDisplay();
+    }
+    function startFreshGame() { if (!currentUser) { alert("Login first!"); showLoginScreen(); return; } initGame(); }
+    function showMainMenuFromGame() { if(aiShootingTimer) clearTimeout(aiShootingTimer); gameActive=false; isGameRunning=false; showMainMenu(); }
+    window.addEventListener("keydown", (e) => { if (e.key === "Escape") { if (!document.getElementById("loginOverlay").classList.contains("hidden")) return; if (!document.getElementById("quizOverlay").classList.contains("hidden")) return; if (!document.getElementById("errorOverlay").classList.contains("hidden")) return; if (gameActive && !winner && isGameRunning) { document.getElementById("pauseOverlay").innerHTML = `<div class="panel"><h2>⏸️ PAUSED</h2><button id="resumeBtn">▶️ RESUME</button><button id="restartBtn">🔄 RESTART</button><button id="menuBtn">🏠 MAIN MENU</button></div>`; document.getElementById("pauseOverlay").classList.remove("hidden"); document.getElementById("resumeBtn").onclick = () => document.getElementById("pauseOverlay").classList.add("hidden"); document.getElementById("restartBtn").onclick = () => { document.getElementById("pauseOverlay").classList.add("hidden"); startFreshGame(); }; document.getElementById("menuBtn").onclick = () => { document.getElementById("pauseOverlay").classList.add("hidden"); showMainMenuFromGame(); }; } } });
+    showLoginScreen();
+</script>
+</body>
+</html>
